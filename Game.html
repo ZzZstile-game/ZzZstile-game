@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <title>ZzZstile جم‌خور</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #fff;
+      font-family: 'Tahoma', sans-serif;
+      text-align: center;
+      padding: 20px;
+    }
+    #gameArea, #score, #timer, #player, #rewardDisplay, #promoArea, #controls {
+      display: none;
+      margin-top: 20px;
+    }
+    #player {
+      width: 50px;
+      height: 50px;
+      background-color: lime;
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 50%;
+    }
+    .gem, .obstacle {
+      width: 30px;
+      height: 30px;
+      position: absolute;
+      top: 0;
+      border-radius: 50%;
+    }
+    .gem { background-color: cyan; }
+    .obstacle { background-color: red; }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      margin: 5px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    @keyframes blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.4; }
+      100% { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<h2>🎮 بازی ZzZstile جم‌خور</h2>
+
+<div id="startScreen">
+  <input type="text" id="playerName" placeholder="اسم خودتو وارد کن"><br><br>
+  <button onclick="startGame()">🎮 شروع بازی</button>
+</div>
+
+<div id="gameArea">
+  <div id="player"></div>
+</div>
+
+<div id="controls">
+  <button onmousedown="moveLeft()" ontouchstart="moveLeft()">⬅️ چپ</button>
+  <button onmousedown="moveRight()" ontouchstart="moveRight()">➡️ راست</button>
+</div>
+
+<div id="score">امتیاز: <span id="scoreValue">0</span></div>
+<div id="timer">زمان: <span id="timeValue">60</span> ثانیه</div>
+<div id="rewardDisplay"></div>
+<div id="promoArea"></div>
+<div id="restartArea"></div>
+
+<button onclick="activateDoublePoints()">🔥 فعال‌سازی امتیاز دوبرابر</button>
+
+<form id="scoreForm" action="https://formspree.io/f/mvgbvraz" method="POST" style="display:none;">
+  <input type="hidden" name="name" id="nameInput">
+  <input type="hidden" name="score" id="scoreInput">
+  <input type="hidden" name="code" id="codeInput">
+  <input type="hidden" name="endTime" id="endTimeInput">
+  <input type="submit" value="ارسال">
+</form>
+
+<script>
+let score = 0;
+let timeLeft = 60;
+let doublePoints = false;
+let gameInterval;
+let timer;
+let moveInterval;
+const player = document.getElementById("player");
+const scoreDisplay = document.getElementById("scoreValue");
+const timeDisplay = document.getElementById("timeValue");
+const rewardDisplay = document.getElementById("rewardDisplay");
+const promoArea = document.getElementById("promoArea");
+const restartArea = document.getElementById("restartArea");
+
+function startGame() {
+  const name = document.getElementById("playerName").value.trim();
+  if (name === "") {
+    alert("لطفاً اسم خودتو وارد کن!");
+    return;
+  }
+
+  document.getElementById("startScreen").style.display = "none";
+  document.getElementById("gameArea").style.display = "block";
+  document.getElementById("score").style.display = "block";
+  document.getElementById("timer").style.display = "block";
+  document.getElementById("player").style.display = "block";
+  document.getElementById("controls").style.display = "block";
+
+  timer = setInterval(() => {
+    timeLeft--;
+    timeDisplay.textContent = timeLeft;
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+
+  gameInterval = setInterval(spawnItem, 1000);
+}
+
+function spawnItem() {
+  const item = document.createElement("div");
+  const isGem = Math.random() > 0.3;
+  item.className = isGem ? "gem" : "obstacle";
+  item.style.left = Math.random() * window.innerWidth + "px";
+  document.body.appendChild(item);
+
+  let topPos = 0;
+  const fall = setInterval(() => {
+    topPos += 5;
+    item.style.top = topPos + "px";
+    const playerRect = player.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+
+    if (
+      itemRect.top < playerRect.bottom &&
+      itemRect.bottom > playerRect.top &&
+      itemRect.left < playerRect.right &&
+      itemRect.right > playerRect.left
+    ) {
+      if (isGem) {
+        score += doublePoints ? 20 : 10;
+      } else {
+        score -= 10;
+      }
+      scoreDisplay.textContent = score;
+      item.remove();
+      clearInterval(fall);
+    }
+
+    if (topPos > window.innerHeight) {
+      item.remove();
+      clearInterval(fall);
+    }
+  }, 50);
+}
+
+function moveLeft() {
+  clearInterval(moveInterval);
+  moveInterval = setInterval(() => {
+    let left = player.offsetLeft;
+    if (left > 0) player.style.left = (left - 10) + "px";
+  }, 50);
+}
+
+function moveRight() {
+  clearInterval(moveInterval);
+  moveInterval = setInterval(() => {
+    let left = player.offsetLeft;
+    if (left < window.innerWidth - player.offsetWidth)
+      player.style.left = (left + 10) + "px";
+  }, 50);
+}
+
+document.addEventListener("mouseup", () => clearInterval(moveInterval));
+document.addEventListener("touchend", () => clearInterval(moveInterval));
+
+function activateDoublePoints() {
+  doublePoints = true;
+  alert("🎯 امتیاز دوبرابر فعال شد!");
+}
+
+function endGame() {
+  clearInterval(timer);
+  clearInterval(gameInterval);
+  rewardDisplay.style.display = "block";
+
+  const name = document.getElementById("playerName").value;
+  const code = "ZZZ" + score + "-" + Math.floor(Math.random() * 10000);
+  const now = new Date();
+  const formattedTime = now.toLocaleString("fa-IR");
+
+  let medal = "";
+  let message = "";
+
+  if (score >= 200) {
+    medal = "🥇 مدال طلایی";
+    message = "تو قهرمان ZzZstile شدی!";
+  } else if (score >= 150) {
+    medal = "🥈 مدال نقره‌ای";
+    message = "عالی بود! نزدیک طلایی شدی!";
+  } else if (score >= 100) {
+    medal = "🥉 مدال برنزی";
+    message = "خوب بودی! ادامه بده تا طلایی بشی!";
+  } else {
+    message = "تمرین کن تا مدال بگیری!";
+  }
+
+  rewardDisplay.innerHTML = `
+    🎁 آفرین ${name}!<br>
+    امتیاز: ${score}<br>
+    کد تخفیف: ${code}<br>
+    ${medal}<br>
+    <span style="color:gold;">${message}</span>
+  `;
+
+  promoArea.style.display = "block";
+  promoArea.innerHTML = `
+    <h3>📢 کانال‌های ما رو دنبال کن!</h3>
+    <div style="font-size:24px; animation: blink 1s infinite;">
+      👉👉👉 <a href="https://rubika.ir/ZzZstile" target="_blank" style="color:#0ff; font-weight:bold;">📺 روبیکا: ZzZstile</a>
+    </div>
+    <div style="font-size:24px; animation: blink 1s infinite;">
+      👉👉👉 <a href="https://www.aparat.com/ZzZ0stile" target="_blank" style="color:#f0f; font-weight:bold;">🎬 آپارات: ZzZstile</a>
+    </div>
+  `;
+
+  restartArea.innerHTML = `
+    <button onclick="location.reload()" style="background-color:#0ff;">🔄 بازی مجدد</button>
+  `;
+
+  document.getElementById("nameInput").value =
